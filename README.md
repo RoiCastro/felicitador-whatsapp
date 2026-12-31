@@ -1,72 +1,49 @@
 # Felicitador de WhatsApp
 
-Servicio web que envía un mensaje distinto a cada uno de tus contactos de WhatsApp a una hora exacta de Madrid. Funciona en tu propio ordenador, con Docker.
+Servicio web para enviar un mensaje distinto a cada contacto de WhatsApp a una hora exacta de Madrid. Se ejecuta en Docker, en tu propio ordenador.
 
-> **Aviso:** usa [Baileys](https://github.com/WhiskeySockets/Baileys), una vía no oficial de conectarse a WhatsApp. WhatsApp puede limitar o bloquear la cuenta. Úsalo con pocos contactos y con gente que te conozca.
-
-## Ponerlo en marcha
+## Arrancar
 
 Necesitas Docker con Docker Compose.
 
-```bash
+```
 docker compose up -d --build
 ```
 
-Después abre <http://localhost:3000>. Solo se puede entrar desde el mismo ordenador.
+Después abre http://localhost:3000. Si el puerto 3000 está ocupado, crea un archivo `.env` con `PUERTO=3080` y entra por ese puerto.
 
-Si el puerto 3000 está ocupado, crea un archivo `.env` con otro y repite el comando:
+## Usar
 
-```
-PUERTO=3080
-```
+1. En el móvil, entra en **WhatsApp > Dispositivos vinculados > Vincular un dispositivo** y escanea el código QR de la página.
+2. Pulsa **Enviarme una prueba** para comprobar que te llega un mensaje a tu propio chat.
+3. Marca los contactos y escribe el mensaje debajo de cada uno. Si falta alguno, usa **Añadir por teléfono**.
+4. Elige la hora de Madrid y pulsa **Programar**. Sin este paso no se envía nada.
+5. Deja el ordenador encendido, sin suspenderse y con internet hasta que ponga **Terminado**.
 
-## Cómo se usa
-
-1. **Vincula WhatsApp.** En el móvil: WhatsApp → Dispositivos vinculados → Vincular dispositivo, y escanea el código de la página.
-2. **Marca los contactos.** Pueden tardar un par de minutos en aparecer. Si falta alguno, usa «Añadir por teléfono».
-3. **Escribe el mensaje** en el cuadro que aparece debajo de cada contacto marcado. Se guarda solo.
-4. **Prueba** (opcional). «Enviarme una prueba» manda un mensaje a tu propio chat.
-5. **Elige la hora de Madrid y pulsa «Programar».** Hasta entonces no se envía nada a tus contactos.
-
-Para cambiar un mensaje ya programado, pulsa «Cancelar envío», edítalo y vuelve a programar.
-
-El ordenador tiene que seguir encendido, sin suspenderse y con internet hasta que termine el envío.
+Para cambiar un mensaje ya programado, pulsa **Cancelar envío**, edítalo y vuelve a programar.
 
 ## Cómo funciona
 
-- **Hora:** se ajusta cada 5 minutos con el Real Observatorio de la Armada (`hora.roa.es`) y, si no responde, con otros servidores de hora. La hora elegida siempre es la de Madrid.
-- **Envío:** los mensajes salen de uno en uno, con una pausa de 1 a 2,5 segundos entre ellos. El primero sale a la hora elegida.
-- **Sin conexión:** si a la hora no hay conexión, espera hasta 30 minutos. Pasado ese tiempo no envía lo que falte, y puedes usar «Reintentar los que faltan».
-- **Sin duplicados:** si no se sabe si un mensaje llegó a salir, queda como `dudoso` y no se repite solo. Compruébalo en el chat.
+- **Conexión:** se vincula a tu cuenta como un dispositivo más, igual que WhatsApp Web, con la librería [Baileys](https://github.com/WhiskeySockets/Baileys).
+- **Hora:** se sincroniza cada 5 minutos con `hora.roa.es`, del Real Observatorio de la Armada. Si no responde, prueba otros servidores y, como último recurso, usa el reloj del ordenador.
+- **Envío:** el primer mensaje sale a la hora fijada y los demás uno detrás de otro, con una pausa de 1 a 2,5 segundos.
+- **Sin conexión a la hora fijada:** espera hasta 30 minutos a que vuelva. Pasado ese tiempo no envía nada por su cuenta.
+- **Sin duplicados:** si el programa se cierra mientras envía un mensaje, lo marca como `dudoso` y no lo repite. Compruébalo en el chat.
 
 | Estado | Significado |
 | --- | --- |
 | `pendiente` | Aún no ha salido |
 | `enviando` | Está saliendo |
 | `enviado` | WhatsApp lo ha recibido |
-| `entregado` | Ha llegado al destinatario |
-| `dudoso` | Puede que saliera; míralo en el chat |
-| `error` | No se envió |
+| `entregado` | Ha llegado al móvil del contacto |
+| `error` | No se pudo enviar. Puedes pulsar **Reintentar los que faltan** |
+| `dudoso` | No se sabe si salió |
 
-## Tus datos
+## Privacidad
 
-La sesión de WhatsApp, los contactos y los mensajes se guardan en el volumen `datos` de Docker, no en esta carpeta, así que no se suben a GitHub.
+La sesión de WhatsApp, los contactos y los mensajes se guardan en el volumen `datos` de Docker, no en esta carpeta ni en GitHub. La página solo se abre desde el propio ordenador.
 
-```bash
-docker compose down      # lo para y conserva los datos
-docker compose down -v   # lo para y borra sesión, contactos y mensajes
-```
-
-Al terminar, puedes quitar el acceso desde el móvil, en Dispositivos vinculados.
-
-## Probar sin enviar nada
-
-Con Node 22, usa contactos inventados y no se conecta a WhatsApp:
-
-```bash
-npm ci
-SIMULAR=1 npm start
-```
+Para borrar todos esos datos, ejecuta `docker compose down -v`. Después quita el dispositivo en **WhatsApp > Dispositivos vinculados**.
 
 ## Archivos
 
@@ -74,5 +51,20 @@ SIMULAR=1 npm start
 | --- | --- |
 | `server.js` | Servidor web, programación y envío |
 | `whatsapp.js` | Conexión con WhatsApp y modo de prueba |
-| `reloj.js` | Hora oficial y conversión a hora de Madrid |
-| `public/index.html` | La página |
+| `reloj.js` | Hora oficial de Madrid |
+| `public/index.html` | Página web |
+
+## Probar sin enviar nada
+
+Necesitas Node 20 o posterior. Este modo usa contactos inventados y no se conecta a WhatsApp.
+
+```
+npm ci
+SIMULAR=1 PORT=3001 npm start
+```
+
+Abre http://localhost:3001.
+
+## Riesgo
+
+Baileys no es una vía oficial y WhatsApp puede bloquear la cuenta. Úsalo con pocos contactos y con gente con la que ya hablas.
