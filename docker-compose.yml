@@ -1,0 +1,13 @@
+name: felicitador-whatsapp
+services:
+  web:
+    build: .
+    init: true
+    restart: unless-stopped
+    # Solo accesible desde este ordenador: quien entre aquí puede escribir con tu WhatsApp.
+    ports:
+      - "127.0.0.1:${PUERTO:-3000}:3000"
+    volumes:
+      - datos:/data
+volumes:
+  datos:

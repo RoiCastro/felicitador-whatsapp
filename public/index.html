@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Felicitador de WhatsApp</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f3,#141815);--card:light-dark(#fff,#1e2420);--tx:light-dark(#1b241e,#e8eee9);--mut:light-dark(#5b675f,#9daaa1);--line:light-dark(#dbe2dc,#323b35);--ac:light-dark(#13703f,#5fce92);--on:light-dark(#fff,#0d2417);--err:light-dark(#b3261e,#ff9a8f)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px 16px 48px}[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
+header>div{max-width:720px;margin:auto;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#clock{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.1}small,.mut{color:var(--mut);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+h2{font-size:18px;margin:0 0 8px}p{margin:6px 0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:8px 10px}
+button{cursor:pointer}button.main{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}button:disabled{opacity:.5;cursor:default}
+#q{flex:1;min-width:160px}textarea{width:100%;min-height:76px;margin-top:8px;resize:vertical}
+.c{border-top:1px solid var(--line);padding:10px 0}.c label{display:flex;gap:10px;align-items:center;cursor:pointer}.c input{width:19px;height:19px;accent-color:var(--ac)}
+.c b{font-weight:550;overflow-wrap:anywhere}.c small{margin-left:auto;white-space:nowrap}
+#qr{display:block;background:#fff;border-radius:8px;margin-top:10px}.err{color:var(--err)}
+.job{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:6px 0}.job span:last-child{text-align:right}
+</style></head><body>
+<header><div><div><div id="clock">--:--:--</div><small id="src"></small></div><div id="conn" class="mut">Conectando…</div></div></header>
+<main>
+<p id="sim" class="err" hidden>Modo de prueba: no se envía nada de verdad.</p>
+<p id="msg" role="status" hidden></p>
+<section id="link" hidden><h2>Vincula tu WhatsApp</h2><p>En el móvil, abre WhatsApp, entra en Dispositivos vinculados, pulsa Vincular dispositivo y escanea este código.</p><img id="qr" width="300" height="300" alt="Código QR para vincular WhatsApp"></section>
+<section><h2>Envío</h2>
+<div class="row" id="form"><label>Hora de Madrid <input type="datetime-local" id="at"></label><button class="main" id="go">Programar</button><button id="test">Enviarme una prueba</button></div>
+<div id="plan"></div>
+<div class="row"><button id="cancel" hidden>Cancelar envío</button><button id="retry" hidden>Reintentar los que faltan</button></div>
+<p class="mut">El ordenador tiene que seguir encendido, sin suspenderse y con internet. Los mensajes salen uno detrás de otro, con 1 o 2 segundos entre ellos.</p></section>
+<section><h2>Contactos <span class="mut" id="count"></span></h2>
+<div class="row"><input id="q" type="search" placeholder="Buscar" aria-label="Buscar contacto"><label class="row"><input type="checkbox" id="only"> Solo marcados</label></div>
+<details><summary class="mut">Añadir por teléfono</summary><div class="row"><input id="nn" placeholder="Nombre" aria-label="Nombre"><input id="np" placeholder="Teléfono" aria-label="Teléfono" inputmode="tel"><button id="add">Añadir</button></div></details>
+<div id="list" style="margin-top:10px"></div><p class="mut" id="none">Aquí aparecerán tus contactos al vincular WhatsApp. Puede tardar un par de minutos.</p></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),rows=new Map();let ver=0,skew=0,locked=false,timer,order=[]
+const post=async(p,b={})=>{const r=await fetch('/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const say=(t,e)=>{$('msg').textContent=t;$('msg').className=e?'err':'';$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,9000);scrollTo({top:0})}
+const mad=(ms,o)=>new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hourCycle:'h23',...o}).format(ms)
+const el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e}
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+function row(c){const d=el('div');d.className='c';const l=el('label'),k=el('input'),b=el('b'),s=el('small'),t=el('textarea');k.type='checkbox';k.checked=!!c.on;t.value=c.text||'';t.maxLength=4000;l.append(k,b,s);d.append(l,t)
+const r={d,k,b,s,t,p:null};r.save=()=>{clearTimeout(r.p);r.p=null;return post('borrador',{id:r.id,on:k.checked,text:t.value}).catch(e=>say(e.message,1))}
+k.onchange=()=>{show(r);r.save();if(k.checked)t.focus();count()};t.oninput=()=>{clearTimeout(r.p);r.p=setTimeout(r.save,400)};return r}
+function show(r){r.t.hidden=!r.k.checked;r.k.disabled=r.t.disabled=locked;const q=norm($('q').value);r.d.hidden=!(norm(r.c.label+r.c.phone).includes(q)&&(!$('only').checked||r.k.checked))}
+function count(){let n=0;for(const r of rows.values())n+=r.k.checked;$('count').textContent=rows.size?`(${n} de ${rows.size} marcados)`:'';$('none').hidden=rows.size>0}
+function contacts(l){const seen=new Set();for(const c of l){let r=rows.get(c.id);if(!r)rows.set(c.id,r=row(c));r.id=c.id;r.c=c;r.b.textContent=c.label;r.s.textContent=(c.saved?'':'no guardado ')+c.phone;r.t.placeholder='Mensaje para '+c.label;r.t.setAttribute('aria-label',r.t.placeholder);seen.add(c.id)}
+for(const[k,r]of rows)if(!seen.has(k)){r.d.remove();rows.delete(k)}order=l.map(c=>c.id);place();for(const r of rows.values())show(r);count()}
+// Reordenar quitaría el foco a quien está escribiendo: se espera a que termine.
+function place(){if($('list').contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA'){for(const i of order){const d=rows.get(i).d;if(!d.isConnected)$('list').append(d)}return}$('list').append(...order.map(i=>rows.get(i).d))}
+const ST={programado:'Programado',enviando:'Enviando',terminado:'Terminado',cancelado:'Cancelado',perdido:'No se envió a tiempo'}
+let last=''
+function plan(p){const x=JSON.stringify(p);if(x===last)return;last=x;const box=$('plan');box.replaceChildren();const st=p?.status,now=['programado','enviando'].includes(st)
+if(now!==locked){locked=now;for(const r of rows.values())show(r)}
+$('form').hidden=locked;$('cancel').hidden=!locked;$('retry').hidden=!(p&&!locked&&st!=='cancelado'&&p.jobs.some(j=>['error','pendiente'].includes(j.status)));if(!p)return
+const h=el('p');h.append(el('b',ST[st]+': '),`${p.jobs.length} ${p.jobs.length===1?'mensaje':'mensajes'}, ${mad(p.at,{dateStyle:'long',timeStyle:'medium'})}`);box.append(h)
+for(const j of p.jobs){const d=el('div');d.className='job';const s=el('span',j.status+(j.sentAt?' '+mad(j.sentAt,{timeStyle:'medium'}):'')+(j.error?'. '+j.error:''));if(['error','dudoso'].includes(j.status))s.className='err';d.append(el('span',j.name),s);box.append(d)}}
+async function poll(){try{const s=await post('estado',{v:ver});skew=s.now-Date.now();ver=s.version
+$('src').textContent=s.clock.source?'Hora oficial de Madrid ('+s.clock.source+')':'Hora de Madrid según este ordenador';$('sim').hidden=!s.sim
+$('conn').textContent=({conectado:'WhatsApp conectado',qr:'Falta vincular',conectando:'Conectando…',error:'Error'})[s.wa.status]+(s.wa.detail?'. '+s.wa.detail:'')
+$('link').hidden=!s.wa.qr;if(s.wa.qr&&$('qr').src!==s.wa.qr)$('qr').src=s.wa.qr;if(s.contacts)contacts(s.contacts);plan(s.plan)
+if(!$('at').value)$('at').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(s.now+864e5)+'T00:00'
+}catch{$('conn').textContent='El servicio no responde'}setTimeout(poll,1500)}
+const act=(id,f)=>$(id).onclick=async()=>{$(id).disabled=true;try{await f()}catch(e){say(e.message,1)}$(id).disabled=false}
+act('go',async()=>{await Promise.all([...rows.values()].filter(r=>r.p).map(r=>r.save()));await post('programar',{at:$('at').value});say('Programado. Deja el ordenador encendido.')})
+act('cancel',()=>post('cancelar'));act('retry',()=>post('reintentar'))
+act('test',async()=>{await post('prueba');say('Prueba enviada a tu propio chat.')})
+act('add',async()=>{await post('anadir',{name:$('nn').value,phone:$('np').value});$('nn').value=$('np').value='';say('Contacto añadido.')})
+$('q').oninput=$('only').onchange=()=>{for(const r of rows.values())show(r)}
+$('list').addEventListener('focusout',()=>setTimeout(place,0))
+setInterval(()=>$('clock').textContent=mad(Date.now()+skew,{timeStyle:'medium'}),200);poll()
+</script></body></html>
