@@ -16,7 +16,7 @@ Después abre http://localhost:3000. Si el puerto 3000 está ocupado, crea un ar
 
 1. En el móvil, entra en **WhatsApp > Dispositivos vinculados > Vincular un dispositivo** y escanea el código QR de la página.
 2. Pulsa **Enviarme una prueba** para comprobar que te llega un mensaje a tu propio chat.
-3. Marca los contactos y escribe el mensaje debajo de cada uno. Si falta alguno, usa **Añadir por teléfono**.
+3. Busca arriba y marca los contactos en la lista desplegable. Al cerrarla, cada marcado aparece en la rejilla con un hueco para su mensaje. Si falta alguno, usa **Añadir por teléfono**.
 4. Elige la hora de Madrid y pulsa **Programar**. Sin este paso no se envía nada.
 5. Deja el ordenador encendido, sin suspenderse y con internet hasta que ponga **Terminado**.
 

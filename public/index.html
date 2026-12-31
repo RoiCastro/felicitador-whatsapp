@@ -27,15 +27,19 @@ button.main{background:var(--ac);color:var(--on)}button.warn{background:var(--er
 .stack{display:grid;gap:10px;margin-top:18px}.stack label{font-size:14px;font-weight:550;display:grid;gap:6px}.stack input{font-size:16px;font-weight:400}
 .stack:not(:has(>:not([hidden]))){display:none}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
-.seg{display:flex;gap:10px;align-items:center;margin-bottom:8px}.seg #q{flex:1;min-width:0}
-.chip{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer;border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-size:15px}.chip:has(:checked){background:var(--soft);border-color:transparent;color:var(--ac);font-weight:600}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--ac);flex:none}
 details{margin:12px 0}summary{cursor:pointer;color:var(--ac);font-size:15px;font-weight:550}.add{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px}
-.c{border-radius:14px;padding:10px 12px;margin:0 -12px}.c:hover{background:var(--sunk)}.c.on{background:var(--soft);margin-bottom:8px}
-.c label{display:flex;gap:12px;align-items:center;cursor:pointer}
+#pick{position:relative}
+#drop{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px #0006;overflow:hidden}
+#opts{max-height:min(380px,50vh);overflow:auto;padding:6px}
+.o{display:flex;gap:12px;align-items:center;cursor:pointer;border-radius:10px;padding:7px 10px}.o:hover,.o:focus-within{background:var(--sunk)}.o:has(:checked){background:var(--soft)}
+.foot{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:1px solid var(--line);padding:10px 14px}.foot details{margin:0;flex:1}.foot summary{padding:8px 0}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.c{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column}.c.ready{border-color:var(--ac)}
+.hd{display:flex;gap:12px;align-items:center}.x{padding:4px 10px;font-size:18px;line-height:1.3;color:var(--mut)}.c small.miss{color:var(--warn);font-weight:600}
 .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:15px;font-weight:650;background:light-dark(hsl(var(--h) 45% 88%),hsl(var(--h) 28% 26%));color:light-dark(hsl(var(--h) 55% 27%),hsl(var(--h) 55% 82%))}
 .who{flex:1;min-width:0}.who b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.who small{color:var(--mut);font-size:13px}
-textarea{display:block;min-height:84px;margin:10px 0 2px;resize:vertical;field-sizing:content;max-height:320px}.c.on textarea{background:var(--card);border-color:transparent}
+textarea{display:block;min-height:84px;margin-top:12px;flex:1;resize:vertical;field-sizing:content;max-height:320px}
 #none{padding:36px 12px;text-align:center}
 #qr{display:block;width:100%;max-width:260px;margin:16px auto 0;border-radius:14px;background:#fff}
 ol{margin:12px 0 0;padding-left:20px;font-size:15px}
@@ -51,9 +55,10 @@ ol{margin:12px 0 0;padding-left:20px;font-size:15px}
 <p id="sim" class="note err" hidden>Modo de prueba: no se envía nada de verdad.</p>
 <p id="msg" class="note" role="status" hidden></p>
 <section class="card"><div class="top"><h2>Contactos</h2><span class="mut" id="count"></span></div>
-<div class="seg"><input id="q" type="search" placeholder="Buscar por nombre o teléfono" aria-label="Buscar contacto"><label class="chip"><input type="checkbox" id="only">Marcados</label></div>
-<details><summary>Añadir por teléfono</summary><div class="add"><input id="nn" placeholder="Nombre" aria-label="Nombre"><input id="np" placeholder="Teléfono" aria-label="Teléfono" inputmode="tel"><button id="add">Añadir</button></div></details>
-<div id="list"></div><p class="mut" id="none">Aquí aparecerán tus contactos al vincular WhatsApp. Puede tardar un par de minutos.</p></section>
+<div id="pick"><input id="q" type="search" autocomplete="off" placeholder="Busca un contacto para marcarlo" aria-label="Buscar contactos" aria-expanded="false" aria-controls="drop">
+<div id="drop" hidden><div id="opts"></div><p class="mut" id="nomatch" style="padding:0 16px 14px" hidden>Ningún contacto coincide.</p>
+<div class="foot"><details><summary>Añadir por teléfono</summary><div class="add"><input id="nn" placeholder="Nombre" aria-label="Nombre"><input id="np" placeholder="Teléfono" aria-label="Teléfono" inputmode="tel"><button id="add">Añadir</button></div></details><button class="main" id="done">Listo</button></div></div></div>
+<div id="list"></div><p class="mut" id="none"></p></section>
 <aside>
 <section class="card" id="link" hidden><h2>Vincula tu WhatsApp</h2><ol><li>Abre WhatsApp en el móvil.</li><li>Entra en Dispositivos vinculados.</li><li>Pulsa Vincular un dispositivo y escanea el código.</li></ol><img id="qr" alt="Código QR para vincular WhatsApp"></section>
 <section class="card"><p class="mut" id="leftl">Faltan</p><div id="left">--:--:--</div>
@@ -73,20 +78,25 @@ const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const ini=s=>(s.match(/\p{L}+/gu)||['#']).slice(0,2).map(w=>[...w][0].toUpperCase()).join('')
 const hue=s=>[...s].reduce((a,c)=>(a*31+c.codePointAt(0))%360,7)
-function row(c){const d=el('div',null,'c'),l=el('label'),a=el('span',null,'av'),w=el('span',null,'who'),b=el('b'),s=el('small'),k=el('input'),t=el('textarea');a.setAttribute('aria-hidden','true');k.type='checkbox';k.checked=!!c.on;t.value=c.text||'';t.maxLength=4000;w.append(b,s);l.append(a,w,k);d.append(l,t)
-const r={d,k,a,b,s,t,p:null};r.save=()=>{clearTimeout(r.p);r.p=null;return post('borrador',{id:r.id,on:k.checked,text:t.value}).catch(e=>say(e.message,1))}
-k.onchange=()=>{show(r);r.save();if(k.checked)t.focus();count()};t.oninput=()=>{clearTimeout(r.p);r.p=setTimeout(r.save,400)};return r}
-function show(r){r.t.hidden=!r.k.checked;r.d.classList.toggle('on',r.k.checked);r.k.disabled=r.t.disabled=locked;const q=norm($('q').value);r.d.hidden=!(norm(r.c.label+r.c.phone).includes(q)&&(!$('only').checked||r.k.checked))}
-function count(){let n=0;for(const r of rows.values())n+=r.k.checked;$('count').textContent=rows.size?`${n} de ${rows.size} marcados`:'';$('none').hidden=rows.size>0;$('go').textContent=n?`Programar ${n} ${n===1?'mensaje':'mensajes'}`:'Programar'}
-function contacts(l){const seen=new Set();for(const c of l){let r=rows.get(c.id);if(!r)rows.set(c.id,r=row(c));r.id=c.id;r.c=c;r.a.textContent=ini(c.label);r.a.style.setProperty('--h',hue(c.id));r.b.textContent=c.label;r.s.textContent=[c.phone,c.saved?'':'no guardado'].filter(Boolean).join(', ');r.t.placeholder='Mensaje para '+c.label;r.t.setAttribute('aria-label',r.t.placeholder);seen.add(c.id)}
-for(const[k,r]of rows)if(!seen.has(k)){r.d.remove();rows.delete(k)}order=l.map(c=>c.id);place();for(const r of rows.values())show(r);count()}
-// Reordenar quitaría el foco a quien está escribiendo: se espera a que termine.
-function place(){if($('list').contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA'){for(const i of order){const d=rows.get(i).d;if(!d.isConnected)$('list').append(d)}return}
-if(order.some((i,n)=>$('list').children[n]!==rows.get(i).d))$('list').append(...order.map(i=>rows.get(i).d))}
+function face(c){const a=el('span',null,'av'),w=el('span',null,'who'),b=el('b'),s=el('small');a.setAttribute('aria-hidden','true');w.append(b,s);return{a,w,b,s}}
+// Cada contacto tiene una línea en el desplegable (o) y una tarjeta en la rejilla (d).
+function row(c){const o=el('label',null,'o'),k=el('input'),f=face(),d=el('div',null,'c'),h=el('div',null,'hd'),g=face(),x=el('button','×','x'),t=el('textarea');k.type='checkbox';k.checked=!!c.on;t.value=c.text||'';t.maxLength=4000;o.append(k,f.a,f.w);h.append(g.a,g.w,x);d.append(h,t)
+const r={o,d,k,t,x,f,g,p:null};r.save=()=>{clearTimeout(r.p);r.p=null;return post('borrador',{id:r.id,on:k.checked,text:t.value}).catch(e=>say(e.message,1))}
+k.onchange=()=>{show(r);r.save();count()};x.onclick=()=>{k.checked=false;k.onchange()};t.oninput=()=>{state(r);clearTimeout(r.p);r.p=setTimeout(r.save,400)};return r}
+function state(r){const ok=!!r.t.value.trim();r.d.classList.toggle('ready',ok);r.g.s.classList.toggle('miss',!ok);r.g.s.textContent=ok?'Mensaje escrito':'Falta el mensaje'}
+function show(r){r.d.hidden=!r.k.checked;r.k.disabled=r.t.disabled=locked;r.x.hidden=locked;r.o.hidden=!norm(r.c.label+' '+r.c.phone).includes(norm($('q').value.trim()));state(r)}
+function filter(){let n=0;for(const r of rows.values()){show(r);n+=!r.o.hidden}$('nomatch').hidden=n>0}
+function count(){let n=0;for(const r of rows.values())n+=r.k.checked;$('count').textContent=rows.size?`${n} de ${rows.size} marcados`:'';$('none').hidden=n>0;$('none').textContent=rows.size?'Busca arriba y marca a quién quieres escribir.':'Tus contactos aparecerán al vincular WhatsApp. Puede tardar un par de minutos.';$('go').textContent=n?`Programar ${n} ${n===1?'mensaje':'mensajes'}`:'Programar'}
+function contacts(l){const seen=new Set();for(const c of l){let r=rows.get(c.id);if(!r)rows.set(c.id,r=row(c));r.id=c.id;r.c=c;for(const f of[r.f,r.g]){f.a.textContent=ini(c.label);f.a.style.setProperty('--h',hue(c.id));f.b.textContent=c.label}
+r.f.s.textContent=[c.phone,c.saved?'':'no guardado'].filter(Boolean).join(', ');r.t.placeholder='Mensaje para '+c.label;r.t.setAttribute('aria-label',r.t.placeholder);r.x.setAttribute('aria-label','Quitar a '+c.label);r.x.title='Quitar';seen.add(c.id)}
+for(const[k,r]of rows)if(!seen.has(k)){r.d.remove();r.o.remove();rows.delete(k)}order=l.map(c=>c.id);place();filter();count()}
+// Reordenar quitaría el foco a quien está escribiendo o marcando: se espera a que termine.
+function place(){for(const[box,p]of[[$('list'),'d'],[$('opts'),'o']]){const els=order.map(i=>rows.get(i)[p]);if(box.contains(document.activeElement)){for(const e of els)if(!e.isConnected)box.append(e)}else if(els.some((e,n)=>box.children[n]!==e))box.append(...els)}}
+function open(v){if($('drop').hidden===!v)return;$('drop').hidden=!v;$('q').setAttribute('aria-expanded',v);if(!v){$('q').value='';filter();place()}}
 const ST={programado:'Envío programado',enviando:'Enviando',terminado:'Envío terminado',cancelado:'Envío cancelado',perdido:'No se envió a tiempo'}
 let last=''
 function plan(p){const x=JSON.stringify(p);if(x===last)return;last=x;cur=p;const box=$('plan');box.replaceChildren();const st=p?.status,now=['programado','enviando'].includes(st)
-if(now!==locked){locked=now;for(const r of rows.values())show(r)}
+if(now!==locked){locked=now;if(locked)open(false);$('q').disabled=locked;for(const r of rows.values())show(r)}
 $('form').hidden=locked;$('cancel').hidden=!locked;$('retry').hidden=!(p&&!locked&&st!=='cancelado'&&p.jobs.some(j=>['error','pendiente'].includes(j.status)));$('planbox').hidden=!p;if(!p)return
 const ok=p.jobs.filter(j=>['enviado','entregado'].includes(j.status)).length
 box.append(el('h2',ST[st]),el('p',`${mad(p.at,{dateStyle:'long',timeStyle:'medium'})}. ${ok} de ${p.jobs.length} enviados.`,'mut'))
@@ -108,7 +118,12 @@ act('go',async()=>{await Promise.all([...rows.values()].filter(r=>r.p).map(r=>r.
 act('cancel',()=>post('cancelar'));act('retry',()=>post('reintentar'))
 act('test',async()=>{await post('prueba');say('Prueba enviada a tu propio chat.')})
 act('add',async()=>{await post('anadir',{name:$('nn').value,phone:$('np').value});$('nn').value=$('np').value='';say('Contacto añadido.')})
-$('q').oninput=$('only').onchange=()=>{for(const r of rows.values())show(r)}
+$('q').onfocus=$('q').onclick=()=>{if(!locked)open(true)};$('q').oninput=()=>{if(!locked)open(true);filter();$('opts').scrollTop=0}
+$('q').onkeydown=e=>{if(e.key!=='Enter')return;const r=$('q').value.trim()&&order.map(i=>rows.get(i)).find(r=>!r.o.hidden);if(r&&!locked){r.k.checked=!r.k.checked;r.k.onchange();$('q').select()}}
+$('done').onclick=()=>open(false)
+$('pick').addEventListener('keydown',e=>{if(e.key==='Escape'){$('q').focus();open(false)}})
+document.addEventListener('pointerdown',e=>{if(!$('pick').contains(e.target))open(false)})
+$('pick').addEventListener('focusout',e=>{if(e.relatedTarget&&!$('pick').contains(e.relatedTarget))open(false)})
 $('list').addEventListener('focusout',()=>setTimeout(place,0))
 setInterval(tick,200);poll()
 </script></body></html>
